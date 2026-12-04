@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · Online Library Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="index.html"><span class="logo-mark">📚</span> Online Library Portal</a>
+      <a class="btn ghost small" href="index.html">← Back</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card auth">
+      <h2 id="title">Student Login</h2>
+      <p class="sub" id="subtitle">Sign in or create a new student account.</p>
+
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="login" class="active">Sign in</button>
+        <button type="button" data-tab="register">Create account</button>
+      </div>
+
+      <form id="login-form">
+        <label for="l-email">Email</label>
+        <input id="l-email" type="email" autocomplete="username" required>
+        <label for="l-pass">Password</label>
+        <input id="l-pass" type="password" autocomplete="current-password" required>
+        <br><br>
+        <button class="btn block" type="submit">Sign in</button>
+        <div class="hint hidden" id="admin-hint">Demo admin: <b>admin@gmail.com</b> / <b>admin@123</b></div>
+      </form>
+
+      <form id="register-form" class="hidden">
+        <label for="r-name">Full name</label>
+        <input id="r-name" required>
+        <div class="row">
+          <div>
+            <label for="r-roll">Roll number</label>
+            <input id="r-roll" required>
+          </div>
+          <div>
+            <label for="r-dob">Date of birth</label>
+            <input id="r-dob" type="date">
+          </div>
+        </div>
+        <label for="r-email">Email</label>
+        <input id="r-email" type="email" autocomplete="username" required>
+        <label for="r-pass">Password (min 6 characters)</label>
+        <input id="r-pass" type="password" minlength="6" autocomplete="new-password" required>
+        <br><br>
+        <button class="btn block" type="submit">Create account</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const role = new URLSearchParams(location.search).get("role") === "admin" ? "admin" : "student";
+    const home = role === "admin" ? "admin.html" : "student.html";
+
+    if (role === "admin") {
+      document.getElementById("title").textContent = "Admin Login";
+      document.getElementById("subtitle").textContent = "Only the librarian can sign in here.";
+      document.getElementById("tabs").classList.add("hidden");
+      document.getElementById("admin-hint").classList.remove("hidden");
+    }
+
+    // Already logged in? Go straight to the portal.
+    api("/api/me").then(({ user }) => { if (user && user.role === role) location.href = home; });
+
+    document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
+      document.getElementById("login-form").classList.toggle("hidden", b.dataset.tab !== "login");
+      document.getElementById("register-form").classList.toggle("hidden", b.dataset.tab !== "register");
+    }));
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/login", { method: "POST", body: {
+          email: document.getElementById("l-email").value,
+          password: document.getElementById("l-pass").value,
+          role,
+        }});
+        location.href = home;
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/register", { method: "POST", body: {
+          name: document.getElementById("r-name").value,
+          roll_no: document.getElementById("r-roll").value,
+          dob: document.getElementById("r-dob").value,
+          email: document.getElementById("r-email").value,
+          password: document.getElementById("r-pass").value,
+        }});
+        location.href = "student.html";
+      } catch (err) { toast(err.message, true); }
+    });
+  </script>
+</body>
+</html>

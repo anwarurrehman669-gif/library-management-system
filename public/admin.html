@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard · Online Library Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="admin.html"><span class="logo-mark">📚</span> Library Admin</a>
+      <div class="who"><span id="who" class="hide-sm"></span><button class="btn ghost small" onclick="logout()">Log out</button></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <div><h1>Dashboard</h1><p class="sub" style="margin:0">Manage books, students and issued books.</p></div>
+    </div>
+
+    <section class="stats">
+      <div class="card stat"><div class="num" id="s-books">–</div><div class="lbl">Book titles</div></div>
+      <div class="card stat"><div class="num" id="s-copies">–</div><div class="lbl">Total copies</div></div>
+      <div class="card stat"><div class="num" id="s-students">–</div><div class="lbl">Students</div></div>
+      <div class="card stat"><div class="num" id="s-issued">–</div><div class="lbl">Books issued now</div></div>
+      <div class="card stat warn"><div class="num" id="s-overdue">–</div><div class="lbl">Overdue</div></div>
+    </section>
+
+    <div class="tabs" id="tabs" style="max-width:480px">
+      <button type="button" data-tab="books" class="active">Books</button>
+      <button type="button" data-tab="students">Students</button>
+      <button type="button" data-tab="issues">Issued books</button>
+    </div>
+
+    <!-- BOOKS -->
+    <section id="tab-books" class="grid2">
+      <div class="card">
+        <div class="toolbar"><input id="book-q" placeholder="Search books by name, author, subject, tag…"></div>
+        <table>
+          <thead><tr><th>Code</th><th>Book</th><th class="hide-sm">Subject</th><th>Available</th><th></th></tr></thead>
+          <tbody id="books"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Add a book</h2>
+        <p class="sub">New books appear for students right away.</p>
+        <form id="book-form">
+          <div class="row">
+            <div><label for="b-code">Book code</label><input id="b-code" required></div>
+            <div><label for="b-copies">Copies</label><input id="b-copies" type="number" min="1" value="1" required></div>
+          </div>
+          <label for="b-title">Book name</label><input id="b-title" required>
+          <label for="b-a1">Author 1</label><input id="b-a1" required>
+          <label for="b-a2">Author 2 (optional)</label><input id="b-a2">
+          <label for="b-subject">Subject</label><input id="b-subject" required>
+          <label for="b-tags">Tags (help in searching)</label><textarea id="b-tags" placeholder="e.g. oop, c++, beginner"></textarea>
+          <br><br>
+          <button class="btn block" type="submit">Add book</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- STUDENTS -->
+    <section id="tab-students" class="card hidden">
+      <div class="toolbar"><input id="student-q" placeholder="Search students by name, email or roll number…"></div>
+      <table>
+        <thead><tr><th>Name</th><th>Roll no.</th><th class="hide-sm">Email</th><th class="hide-sm">Date of birth</th><th>Books now</th></tr></thead>
+        <tbody id="students"></tbody>
+      </table>
+    </section>
+
+    <!-- ISSUES -->
+    <section id="tab-issues" class="card hidden">
+      <table>
+        <thead><tr><th>Book</th><th>Student</th><th class="hide-sm">Issued</th><th>Due</th><th>Fine</th><th></th></tr></thead>
+        <tbody id="issues"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const bookTitles = {};
+
+    async function loadStats() {
+      const s = await api("/api/stats");
+      for (const k of ["books", "copies", "students", "issued", "overdue"]) {
+        document.getElementById("s-" + k).textContent = s[k];
+      }
+    }
+
+    async function loadBooks() {
+      const q = document.getElementById("book-q").value;
+      const { books } = await api("/api/books?q=" + encodeURIComponent(q));
+      books.forEach((b) => (bookTitles[b.id] = b.title));
+      document.getElementById("books").innerHTML = books.length ? books.map((b) => `
+        <tr>
+          <td>${esc(b.code)}</td>
+          <td><b>${esc(b.title)}</b><div class="meta">${esc(b.author1)}${b.author2 ? ", " + esc(b.author2) : ""}</div></td>
+          <td class="hide-sm">${esc(b.subject)}</td>
+          <td><span class="badge ${b.available > 0 ? "ok" : "no"}">${b.available} / ${b.copies}</span></td>
+          <td><button class="btn danger small" onclick="deleteBook(${b.id})">Delete</button></td>
+        </tr>`).join("") : `<tr><td colspan="5" class="empty">No books found.</td></tr>`;
+    }
+
+    async function loadStudents() {
+      const q = document.getElementById("student-q").value;
+      const { students } = await api("/api/students?q=" + encodeURIComponent(q));
+      document.getElementById("students").innerHTML = students.length ? students.map((s) => `
+        <tr>
+          <td><b>${esc(s.name)}</b></td>
+          <td>${esc(s.roll_no)}</td>
+          <td class="hide-sm">${esc(s.email)}</td>
+          <td class="hide-sm">${esc(fmtDate(s.dob))}</td>
+          <td><span class="badge ${s.active_issues ? "warn" : "grey"}">${s.active_issues}</span></td>
+        </tr>`).join("") : `<tr><td colspan="5" class="empty">No students yet. Students sign up from the Student Login page.</td></tr>`;
+    }
+
+    async function loadIssues() {
+      const { issues } = await api("/api/issues");
+      document.getElementById("issues").innerHTML = issues.length ? issues.map((i) => `
+        <tr>
+          <td><b>${esc(i.title)}</b><div class="meta">Code ${esc(i.code)}</div></td>
+          <td>${esc(i.student_name)}<div class="meta">${esc(i.roll_no)}</div></td>
+          <td class="hide-sm">${fmtDate(i.issued_at)}</td>
+          <td>${fmtDate(i.due_at)} ${i.overdue ? '<span class="badge no">Overdue</span>' : ""}</td>
+          <td>${i.fine_now ? "Rs " + i.fine_now : "–"}</td>
+          <td><button class="btn ghost small" onclick="returnBook(${i.id})">Mark returned</button></td>
+        </tr>`).join("") : `<tr><td colspan="6" class="empty">No books are issued right now.</td></tr>`;
+    }
+
+    async function deleteBook(id) {
+      if (!confirm(`Delete "${bookTitles[id]}"?`)) return;
+      try { await api("/api/books/" + id, { method: "DELETE" }); toast("Book deleted"); refresh(); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    async function returnBook(id) {
+      try {
+        const { issue } = await api(`/api/issues/${id}/return`, { method: "POST" });
+        toast(issue.fine ? `Returned. Fine: Rs ${issue.fine}` : "Book returned");
+        refresh();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    function refresh() { loadStats(); loadBooks(); loadStudents(); loadIssues(); }
+
+    document.getElementById("book-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/books", { method: "POST", body: {
+          code: document.getElementById("b-code").value,
+          copies: document.getElementById("b-copies").value,
+          title: document.getElementById("b-title").value,
+          author1: document.getElementById("b-a1").value,
+          author2: document.getElementById("b-a2").value,
+          subject: document.getElementById("b-subject").value,
+          tags: document.getElementById("b-tags").value,
+        }});
+        e.target.reset();
+        toast("Book added ✔");
+        refresh();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById("book-q").addEventListener("input", debounce(loadBooks));
+    document.getElementById("student-q").addEventListener("input", debounce(loadStudents));
+
+    document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
+      for (const t of ["books", "students", "issues"]) {
+        document.getElementById("tab-" + t).classList.toggle("hidden", b.dataset.tab !== t);
+      }
+    }));
+
+    requireRole("admin").then((u) => {
+      document.getElementById("who").textContent = u.email;
+      refresh();
+    }).catch(() => {});
+  </script>
+</body>
+</html>

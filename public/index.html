@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Online Library Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="index.html"><span class="logo-mark">📚</span> Online Library Portal</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Library Management System</h1>
+      <p>Search books, issue and return them online, and let the librarian manage books and students from one dashboard.</p>
+    </section>
+
+    <section class="portals">
+      <div class="card portal">
+        <div class="icon">🛡️</div>
+        <h2>Admin</h2>
+        <p class="sub">Add books, see students, track issued and overdue books.</p>
+        <a class="btn block" href="login.html?role=admin">Admin Login</a>
+      </div>
+      <div class="card portal">
+        <div class="icon">🎓</div>
+        <h2>Student</h2>
+        <p class="sub">Create an account, search books and issue them.</p>
+        <a class="btn block" href="login.html?role=student">Student Login / Sign up</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="card feature"><b>🔎 Live search</b><span>Find books by name, author, subject or tags.</span></div>
+      <div class="card feature"><b>📖 Issue &amp; return</b><span>Up to 3 books per student, 14-day loan period.</span></div>
+      <div class="card feature"><b>⏰ Due dates &amp; fines</b><span>Overdue books are highlighted, Rs 10 fine per late day.</span></div>
+      <div class="card feature"><b>☁️ Hosted on AWS</b><span>Runs on an AWS EC2 server with its own database.</span></div>
+    </section>
+  </main>
+
+  <footer>Software Architecture Project · Library Management System</footer>
+</body>
+</html>

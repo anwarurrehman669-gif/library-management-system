@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Portal · Online Library Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="student.html"><span class="logo-mark">📚</span> Student Portal</a>
+      <div class="who"><span id="who" class="hide-sm"></span><button class="btn ghost small" onclick="logout()">Log out</button></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <div><h1 id="hello">Welcome</h1><p class="sub" style="margin:0">You can keep up to 3 books for 14 days. Late fine: Rs 10 per day.</p></div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <section class="card" style="margin-bottom:20px">
+          <h2>My books</h2>
+          <p class="sub">Books you have issued.</p>
+          <table>
+            <thead><tr><th>Book</th><th>Due date</th><th>Status</th><th></th></tr></thead>
+            <tbody id="mine"></tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <h2>All books</h2>
+          <div class="toolbar"><input id="q" placeholder="Search by name, author, subject, tag…"></div>
+          <table>
+            <thead><tr><th>Book</th><th class="hide-sm">Subject</th><th>Available</th><th></th></tr></thead>
+            <tbody id="books"></tbody>
+          </table>
+        </section>
+      </div>
+
+      <aside class="card profile">
+        <div class="avatar" id="avatar">?</div>
+        <h2>My profile</h2>
+        <br>
+        <dl>
+          <dt>Name</dt><dd id="p-name"></dd>
+          <dt>Roll no.</dt><dd id="p-roll"></dd>
+          <dt>Email</dt><dd id="p-email"></dd>
+          <dt>Date of birth</dt><dd id="p-dob"></dd>
+          <dt>Books now</dt><dd id="p-count">0</dd>
+        </dl>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    let myActiveBookIds = new Set();
+
+    async function loadMine() {
+      const { issues } = await api("/api/issues");
+      const active = issues.filter((i) => !i.returned_at);
+      myActiveBookIds = new Set(active.map((i) => i.book_id));
+      document.getElementById("p-count").textContent = active.length + " / 3";
+      document.getElementById("mine").innerHTML = issues.length ? issues.map((i) => {
+        let status;
+        if (i.returned_at) status = `<span class="badge grey">Returned ${fmtDate(i.returned_at)}</span>${i.fine ? ` <span class="meta">Fine Rs ${i.fine}</span>` : ""}`;
+        else if (i.overdue) status = `<span class="badge no">Overdue · Rs ${i.fine_now}</span>`;
+        else status = `<span class="badge ok">Issued</span>`;
+        return `<tr>
+          <td><b>${esc(i.title)}</b><div class="meta">Code ${esc(i.code)} · issued ${fmtDate(i.issued_at)}</div></td>
+          <td>${fmtDate(i.due_at)}</td>
+          <td>${status}</td>
+          <td>${i.returned_at ? "" : `<button class="btn ghost small" onclick="returnBook(${i.id})">Return</button>`}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="4" class="empty">You have not issued any book yet. Pick one from the list below.</td></tr>`;
+    }
+
+    async function loadBooks() {
+      const q = document.getElementById("q").value;
+      const { books } = await api("/api/books?q=" + encodeURIComponent(q));
+      document.getElementById("books").innerHTML = books.length ? books.map((b) => {
+        const have = myActiveBookIds.has(b.id);
+        const btn = have
+          ? `<span class="badge grey">You have it</span>`
+          : `<button class="btn small" ${b.available > 0 ? "" : "disabled"} onclick="issueBook(${b.id})">Issue</button>`;
+        return `<tr>
+          <td><b>${esc(b.title)}</b><div class="meta">${esc(b.author1)}${b.author2 ? ", " + esc(b.author2) : ""} · Code ${esc(b.code)}</div></td>
+          <td class="hide-sm">${esc(b.subject)}</td>
+          <td><span class="badge ${b.available > 0 ? "ok" : "no"}">${b.available > 0 ? b.available + " left" : "Not available"}</span></td>
+          <td>${btn}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="4" class="empty">No books found.</td></tr>`;
+    }
+
+    async function issueBook(bookId) {
+      try {
+        const { issue } = await api("/api/issues", { method: "POST", body: { book_id: bookId } });
+        toast(`Issued ✔ Please return by ${fmtDate(issue.due_at)}`);
+        await refresh();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function returnBook(id) {
+      try {
+        const { issue } = await api(`/api/issues/${id}/return`, { method: "POST" });
+        toast(issue.fine ? `Returned. Fine to pay: Rs ${issue.fine}` : "Book returned ✔");
+        await refresh();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    async function refresh() { await loadMine(); await loadBooks(); }
+
+    document.getElementById("q").addEventListener("input", debounce(loadBooks));
+
+    requireRole("student").then((u) => {
+      document.getElementById("hello").textContent = "Welcome, " + u.name.split(" ")[0];
+      document.getElementById("who").textContent = u.email;
+      document.getElementById("avatar").textContent = u.name.trim()[0].toUpperCase();
+      document.getElementById("p-name").textContent = u.name;
+      document.getElementById("p-roll").textContent = u.roll_no || "–";
+      document.getElementById("p-email").textContent = u.email;
+      document.getElementById("p-dob").textContent = fmtDate(u.dob) || "–";
+      refresh();
+    }).catch(() => {});
+  </script>
+</body>
+</html>
